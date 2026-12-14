@@ -1,0 +1,12 @@
+[
+  {
+    "tag": "telemt-socks",
+    "port": 1080,
+    "listen": "0.0.0.0",
+    "protocol": "mixed",
+    "settings": {
+      "auth": "noauth",
+      "udp": false
+    }
+  }
+]

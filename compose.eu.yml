@@ -1,0 +1,34 @@
+# Выход (EU-сервер): все протоколы EU, второй Telegram-прокси и WARP.
+services:
+  render:
+    environment:
+      ROLE: eu
+
+  certs:
+    environment:
+      ROLE: eu
+
+  xray:
+    ports:
+      - "${PUBLISH_EXIT_TLS:-8443}:8443"
+      - "${PUBLISH_EXIT_HYSTERIA:-8080}:8080/udp"
+
+  telemt-exit:
+    extends:
+      file: compose.yml
+      service: telemt-entry
+    command: [/run/kbh/telemt-exit.toml]
+    healthcheck:
+      test: [CMD, /app/telemt, healthcheck, /run/kbh/telemt-exit.toml, --mode, liveness]
+
+  warp:
+    build: images/wireproxy
+    image: kbh-bridge/wireproxy:1.1.3
+    command: [-c, /run/kbh/wireproxy.conf]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - runtime:/run/kbh:ro
+    depends_on:
+      render: { condition: service_completed_successfully }

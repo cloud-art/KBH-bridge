@@ -1,0 +1,62 @@
+# KBH-bridge
+
+VLESS-мост RU → EU в Docker. RU и EU можно менять, не меняя конфиг пользователей.
+
+```
+ENTRY_DOMAIN → RU-сервер → EXIT_DOMAIN → EU-сервер → интернет
+ENTRY_DOMAIN → EU-сервер → интернет          (прямой режим)
+```
+
+Вход с одними и теми же ключами запущен на обоих серверах. Куда попадёт пользователь, решает A-запись `ENTRY_DOMAIN`.
+
+| Домен | Порт | Протоколы |
+|---|---|---|
+| `ENTRY_DOMAIN` | 443 | VLESS Reality (XHTTP, RAW Vision), Telegram-прокси |
+| `EXIT_DOMAIN` | 443 | VLESS Reality (XHTTP, RAW Vision), Telegram-прокси |
+| `EXIT_DOMAIN` | 8443 | VLESS TLS (RAW Vision, XHTTP, gRPC, WS) |
+| `EXIT_DOMAIN` | 8080/udp | Hysteria2 |
+
+## Запуск
+
+Нужны Docker с Compose и свободные порты из таблицы, а также 80 для сертификатов.
+
+```bash
+git clone https://github.com/cloud-art/KBH-bridge.git && cd KBH-bridge
+cp .env.example .env && chmod 600 .env   # заполнить
+mkdir -p state/site/entry state/site/exit   # index.html сайтов-маскировок
+docker compose up -d --build
+docker compose ps
+```
+
+После изменения `.env` или шаблонов: `docker compose up -d --build --force-recreate`.
+
+Docker отслеживает каждое соединение. На серверах с малым объёмом памяти увеличьте лимит:
+
+```bash
+echo nf_conntrack > /etc/modules-load.d/conntrack.conf
+echo net.netfilter.nf_conntrack_max=65536 > /etc/sysctl.d/90-conntrack.conf
+modprobe nf_conntrack && sysctl --system
+```
+
+## Переключения
+
+| Задача | Действия |
+|---|---|
+| Сменить RU | Запустить новый сервер с RU-`.env` и `state/`, направить на него `ENTRY_DOMAIN` |
+| Сменить EU | Запустить новый сервер с EU-`.env` и `state/`, направить на него `EXIT_DOMAIN` |
+| Пустить напрямую в EU | Направить `ENTRY_DOMAIN` на EU |
+| Вернуть мост | Направить `ENTRY_DOMAIN` на RU |
+
+- Старый сервер выключайте не раньше, чем истечёт TTL записи.
+- Сертификат выпускается в течение 10 минут после того, как домен укажет на сервер. До этого действует сертификат из `state/letsencrypt`.
+- В прямом режиме российские сайты, которые клиент не пустил мимо VPN, открываются с адреса EU.
+- `state/` и `.env` содержат секреты: не публикуйте их и храните резервную копию.
+
+## Перенос с autoXRAY
+
+```bash
+python3 scripts/import_legacy.py root@RU root@EU
+```
+
+Скрипт читает текущие ключи и создаёт в `state/import` файлы `ru.env`, `eu.env` и `site/`. На серверах он ничего не меняет.
+Каталог `/etc/letsencrypt` со старого сервера скопируйте в `state/letsencrypt`.

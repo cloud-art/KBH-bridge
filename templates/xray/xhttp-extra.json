@@ -1,0 +1,16 @@
+{
+  "xmux": {
+    "cMaxReuseTimes": "1000-3000",
+    "maxConcurrency": "3-5",
+    "maxConnections": 0,
+    "hKeepAlivePeriod": 0,
+    "hMaxRequestTimes": "400-700",
+    "hMaxReusableSecs": "1200-1800"
+  },
+  "headers": {},
+  "noGRPCHeader": false,
+  "xPaddingBytes": "400-800",
+  "scMaxEachPostBytes": 1500000,
+  "scMinPostsIntervalMs": 20,
+  "scStreamUpServerSecs": "60-240"
+}

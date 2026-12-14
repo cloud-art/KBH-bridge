@@ -1,0 +1,102 @@
+# Вход (RU-мост). Для EU-сервера дополнительно подключается compose.eu.yml.
+name: kbh-bridge
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-telemt: &telemt
+  <<: *service
+  image: ghcr.io/telemt/telemt:3.4.25
+  cap_drop: [ALL]
+  ulimits: { nofile: 65535 }
+  working_dir: /state
+  tmpfs: ["/state:mode=1777"]
+  depends_on:
+    render: { condition: service_completed_successfully }
+    nginx: { condition: service_started }
+
+services:
+  render:
+    image: certbot/certbot:v5.11.0
+    entrypoint: [python3, /app/scripts/render.py]
+    network_mode: none
+    env_file: .env
+    environment:
+      ROLE: ru
+    volumes:
+      - ./templates:/app/templates:ro
+      - ./scripts:/app/scripts:ro
+      - runtime:/run/kbh
+
+  certs:
+    <<: *service
+    image: certbot/certbot:v5.11.0
+    entrypoint: [python3, /app/scripts/certs.py]
+    init: true
+    environment:
+      ROLE: ru
+      ENTRY_DOMAIN: ${ENTRY_DOMAIN:?}
+      EXIT_DOMAIN: ${EXIT_DOMAIN:?}
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ${LETSENCRYPT_DIR:-./state/letsencrypt}:/etc/letsencrypt
+      - certs:/certs
+      - acme:/var/www/acme
+    healthcheck:
+      test: [CMD, test, -f, /tmp/ready]
+      interval: 2s
+      retries: 15
+
+  nginx:
+    <<: *service
+    image: nginx:1.30.9-alpine
+    entrypoint: [sh, /app/scripts/nginx.sh]
+    ulimits: { nofile: 65535 }
+    ports:
+      - "${PUBLISH_HTTP:-80}:80"
+      - "${PUBLISH_HTTPS:-443}:443"
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./state/site:/var/www/site:ro
+      - runtime:/run/kbh:ro
+      - certs:/certs:ro
+      - acme:/var/www/acme:ro
+      - sockets:/run/sockets
+    depends_on:
+      render: { condition: service_completed_successfully }
+      certs: { condition: service_healthy }
+
+  xray:
+    <<: *service
+    image: ghcr.io/xtls/xray-core:26.3.27
+    command: [run, -config, /run/kbh/xray.json]
+    user: "0:0"
+    cap_drop: [ALL]
+    ulimits: { nofile: 1048576 }
+    ports:
+      - "${HTTP_PROXY_BIND:-127.0.0.1}:${PUBLISH_HTTP_PROXY:-8118}:8118"
+    volumes:
+      - runtime:/run/kbh:ro
+      - certs:/certs:ro
+    depends_on:
+      render: { condition: service_completed_successfully }
+      certs: { condition: service_healthy }
+
+  telemt-entry:
+    <<: *telemt
+    command: [/run/kbh/telemt-entry.toml]
+    healthcheck:
+      test: [CMD, /app/telemt, healthcheck, /run/kbh/telemt-entry.toml, --mode, liveness]
+    volumes:
+      - runtime:/run/kbh:ro
+      - sockets:/run/sockets
+
+volumes:
+  runtime:
+  certs:
+  acme:
+  sockets:

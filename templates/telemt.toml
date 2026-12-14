@@ -1,0 +1,43 @@
+[general]
+prefer_ipv6 = false
+fast_mode = true
+use_middle_proxy = false
+
+[general.modes]
+classic = false
+secure = false
+tls = true
+
+[server]
+port = 500
+listen_addr_ipv4 = "0.0.0.0"
+proxy_protocol = true
+
+[server.api]
+enabled = true
+listen = "127.0.0.1:9091"
+
+[timeouts]
+client_handshake = 15
+client_keepalive = 60
+client_ack = 300
+
+[censorship]
+tls_domain = "${DOMAIN}"
+mask = true
+mask_unix_sock = "/run/sockets/mask.sock"
+mask_proxy_protocol = 2
+fake_cert_len = 2048
+
+[access]
+replay_check_len = 65536
+ignore_time_skew = false
+
+[access.users]
+hello = "${TELEGRAM_SECRET}"
+
+[[upstreams]]
+type = "socks5"
+address = "xray:1080"
+weight = 10
+enabled = true

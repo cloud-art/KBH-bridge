@@ -1,0 +1,108 @@
+[
+  {
+    "tag": "entry-reality",
+    "port": 4431,
+    "listen": "0.0.0.0",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "flow": "xtls-rprx-vision",
+          "id": "${ENTRY_UUID}"
+        }
+      ],
+      "decryption": "none",
+      "fallbacks": [
+        {
+          "dest": "3331",
+          "xver": 2
+        }
+      ]
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    },
+    "streamSettings": {
+      "network": "raw",
+      "security": "reality",
+      "sockopt": {
+        "acceptProxyProtocol": true
+      },
+      "realitySettings": {
+        "show": false,
+        "xver": 2,
+        "target": "telemt-entry:500",
+        "spiderX": "/",
+        "shortIds": [
+          "${ENTRY_SHORT_ID}"
+        ],
+        "privateKey": "${ENTRY_REALITY_PRIVATE_KEY}",
+        "serverNames": [
+          "${ENTRY_DOMAIN}"
+        ]
+      }
+    }
+  },
+  {
+    "tag": "entry-reality-xhttp",
+    "port": 3331,
+    "listen": "127.0.0.1",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "id": "${ENTRY_UUID}"
+        }
+      ],
+      "decryption": "none"
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    },
+    "streamSettings": {
+      "network": "xhttp",
+      "xhttpSettings": {
+        "mode": "stream-one",
+        "path": "/${ENTRY_XHTTP_PATH}",
+        "acceptProxyProtocol": false
+      },
+      "security": "none",
+      "sockopt": {
+        "acceptProxyProtocol": true
+      }
+    }
+  },
+  {
+    "tag": "entry-http-proxy",
+    "port": 8118,
+    "listen": "0.0.0.0",
+    "protocol": "http",
+    "settings": {
+      "accounts": [
+        {
+          "user": "${ENTRY_HTTP_PROXY_USER}",
+          "pass": "${ENTRY_HTTP_PROXY_PASSWORD}"
+        }
+      ],
+      "allowTransparent": false
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    }
+  }
+]

@@ -1,0 +1,271 @@
+[
+  {
+    "tag": "exit-reality",
+    "port": 4432,
+    "listen": "0.0.0.0",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "flow": "xtls-rprx-vision",
+          "id": "${EXIT_UUID}"
+        }
+      ],
+      "decryption": "none",
+      "fallbacks": [
+        {
+          "dest": "3332",
+          "xver": 2
+        }
+      ]
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    },
+    "streamSettings": {
+      "network": "raw",
+      "security": "reality",
+      "sockopt": {
+        "acceptProxyProtocol": true
+      },
+      "realitySettings": {
+        "show": false,
+        "xver": 2,
+        "target": "telemt-exit:500",
+        "spiderX": "/",
+        "shortIds": [
+          "${EXIT_SHORT_ID}"
+        ],
+        "privateKey": "${EXIT_REALITY_PRIVATE_KEY}",
+        "serverNames": [
+          "${EXIT_DOMAIN}"
+        ]
+      }
+    }
+  },
+  {
+    "tag": "exit-reality-xhttp",
+    "port": 3332,
+    "listen": "127.0.0.1",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "id": "${EXIT_UUID}"
+        }
+      ],
+      "decryption": "none"
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    },
+    "streamSettings": {
+      "network": "xhttp",
+      "xhttpSettings": {
+        "mode": "stream-one",
+        "path": "/${EXIT_XHTTP_PATH}"
+      },
+      "security": "none",
+      "sockopt": {
+        "acceptProxyProtocol": true
+      }
+    }
+  },
+  {
+    "tag": "exit-tls",
+    "port": 8443,
+    "listen": "0.0.0.0",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "flow": "xtls-rprx-vision",
+          "id": "${EXIT_UUID}"
+        }
+      ],
+      "decryption": "none",
+      "fallbacks": [
+        {
+          "path": "/${EXIT_WS_PATH}",
+          "dest": "@vless-ws",
+          "xver": 2
+        },
+        {
+          "dest": "nginx:8082",
+          "xver": 2
+        }
+      ]
+    },
+    "streamSettings": {
+      "network": "raw",
+      "security": "tls",
+      "tlsSettings": {
+        "certificates": [
+          {
+            "certificateFile": "/certs/exit.crt",
+            "keyFile": "/certs/exit.key",
+              "ocspStapling": 600
+          }
+        ],
+        "minVersion": "1.2",
+        "cipherSuites": "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256:TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ]
+      }
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    }
+  },
+  {
+    "tag": "exit-tls-xhttp",
+    "port": 8400,
+    "listen": "0.0.0.0",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "id": "${EXIT_UUID}"
+        }
+      ],
+      "decryption": "none"
+    },
+    "streamSettings": {
+      "network": "xhttp",
+      "xhttpSettings": {
+        "mode": "auto",
+        "path": "/${EXIT_XHTTP_PATH}"
+      },
+      "security": "none",
+      "sockopt": {
+        "acceptProxyProtocol": false
+      }
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    }
+  },
+  {
+    "tag": "exit-tls-grpc",
+    "port": 8411,
+    "listen": "0.0.0.0",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "id": "${EXIT_UUID}"
+        }
+      ],
+      "decryption": "none"
+    },
+    "streamSettings": {
+      "network": "grpc",
+      "grpcSettings": {
+        "serviceName": "${EXIT_GRPC_SERVICE}"
+      },
+      "security": "none"
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    }
+  },
+  {
+    "tag": "exit-tls-ws",
+    "listen": "@vless-ws",
+    "protocol": "vless",
+    "settings": {
+      "clients": [
+        {
+          "id": "${EXIT_UUID}"
+        }
+      ],
+      "decryption": "none"
+    },
+    "streamSettings": {
+      "network": "ws",
+      "wsSettings": {
+        "acceptProxyProtocol": true,
+        "path": "/${EXIT_WS_PATH}"
+      },
+      "security": "none"
+    },
+    "sniffing": {
+      "enabled": true,
+      "destOverride": [
+        "http",
+        "tls",
+        "quic"
+      ]
+    }
+  },
+  {
+    "tag": "exit-hysteria2",
+    "listen": "0.0.0.0",
+    "port": 8080,
+    "protocol": "hysteria",
+    "settings": {
+      "version": 2,
+      "clients": [
+        {
+          "auth": "${EXIT_SHORT_ID}"
+        }
+      ]
+    },
+    "streamSettings": {
+      "network": "hysteria",
+      "security": "tls",
+      "tlsSettings": {
+        "serverName": "${EXIT_DOMAIN}",
+        "alpn": [
+          "h3"
+        ],
+        "certificates": [
+          {
+            "usage": "encipherment",
+            "certificateFile": "/certs/exit.crt",
+            "keyFile": "/certs/exit.key",
+              "ocspStapling": 600
+          }
+        ]
+      },
+      "hysteriaSettings": {
+        "version": 2,
+        "auth": "${EXIT_SHORT_ID}"
+      },
+      "finalmask": {
+        "quicParams": {
+          "congestion": "brutal",
+          "brutalUp": "100 mbps",
+          "brutalDown": "100 mbps"
+        }
+      }
+    }
+  }
+]

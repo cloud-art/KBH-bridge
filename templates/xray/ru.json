@@ -1,0 +1,177 @@
+{
+  "log": {
+    "dnsLog": false,
+    "access": "/var/log/xray/access.log",
+    "error": "/var/log/xray/error.log",
+    "loglevel": "none"
+  },
+  "burstObservatory": {
+    "pingConfig": {
+      "timeout": "3s",
+      "interval": "40s",
+      "sampling": 1,
+      "destination": "https://www.gstatic.com/generate_204",
+      "connectivity": ""
+    },
+    "subjectSelector": [
+      "proxy"
+    ]
+  },
+  "dns": {
+    "servers": [
+      "https+local://8.8.4.4/dns-query",
+      "https+local://8.8.8.8/dns-query",
+      "https+local://1.1.1.1/dns-query",
+      "localhost"
+    ],
+    "queryStrategy": "UseIPv4"
+  },
+  "outbounds": [
+    {
+      "mux": {
+        "concurrency": -1,
+        "enabled": false
+      },
+      "tag": "proxy-0",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "port": 443,
+            "users": [
+              {
+                "id": "${EXIT_UUID}",
+                "encryption": "none"
+              }
+            ],
+            "address": "${EXIT_DOMAIN}"
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "xhttpSettings": {
+          "extra": "@xhttp-extra",
+          "mode": "stream-one",
+          "path": "/${EXIT_XHTTP_PATH}"
+        },
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "fingerprint": "firefox",
+          "serverName": "${EXIT_DOMAIN}",
+          "password": "${EXIT_REALITY_PUBLIC_KEY}",
+          "shortId": "${EXIT_SHORT_ID}",
+          "mldsa65Verify": "",
+          "spiderX": "/"
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "ForceIPv4"
+      }
+    },
+    {
+      "tag": "block",
+      "protocol": "blackhole"
+    }
+  ],
+  "routing": {
+    "domainMatcher": "hybrid",
+    "domainStrategy": "IPIfNonMatch",
+    "balancers": [
+      {
+        "tag": "Super_Balancer",
+        "selector": [
+          "proxy"
+        ],
+        "strategy": {
+          "type": "leastLoad",
+          "settings": {
+            "maxRTT": "1s",
+            "expected": 1,
+            "baselines": [
+              "1s"
+            ],
+            "tolerance": 0.01
+          }
+        },
+        "fallbackTag": "direct"
+      }
+    ],
+    "rules": [
+      {
+        "ip": [
+          "geoip:private"
+        ],
+        "outboundTag": "block"
+      },
+      {
+        "port": "25",
+        "outboundTag": "block"
+      },
+      {
+        "protocol": [
+          "bittorrent"
+        ],
+        "outboundTag": "block"
+      },
+      {
+        "domain": [
+          "geosite:category-ads",
+          "geosite:win-spy",
+          "geosite:private"
+        ],
+        "outboundTag": "block"
+      },
+      {
+        "domain": [
+          "habr.com",
+          "apkmirror.com",
+          "ifconfig.me",
+          "checkip.amazonaws.com",
+          "pify.org",
+          "geosite:category-ip-geo-detect"
+        ],
+        "balancerTag": "Super_Balancer"
+      },
+      {
+        "domain": [
+          "testipv6.net",
+          "geosite:apple",
+          "geosite:apple-pki",
+          "geosite:yandex",
+          "geosite:vk",
+          "geosite:category-ru",
+          "domain:ozon.ru",
+          "domain:ozone.ru",
+          "domain:ozon.com",
+          "domain:ozonusercontent.com",
+          "domain:ozon.travel",
+          "domain:ozon.kz",
+          "domain:ozon.by"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "inboundTag": [
+          "telemt-socks"
+        ],
+        "balancerTag": "Super_Balancer"
+      },
+      {
+        "vlessRoute": "1",
+        "outboundTag": "proxy-0"
+      },
+      {
+        "inboundTag": [
+          "entry-http-proxy"
+        ],
+        "outboundTag": "proxy-0"
+      }
+    ]
+  }
+}
