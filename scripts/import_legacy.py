@@ -101,6 +101,9 @@ def main():
     save(target / "eu.env", env("compose.yml:compose.eu.yml", entry | exit_))
     save(target / "site/entry/index.html", entry_site)
     save(target / "site/exit/index.html", exit_site)
+    # Сайты читает nginx, который работает не от владельца файлов.
+    for path in (target / "site", *(target / "site").rglob("*")):
+        path.chmod(0o755 if path.is_dir() else 0o644)
     print(f"Готово: {target}")
 
 
