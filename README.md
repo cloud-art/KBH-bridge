@@ -74,6 +74,24 @@ python3 scripts/users.py --watch   # то же, с обновлением
 - Чтобы закрыть доступ, удалите человека из `USERS` на всех серверах. Общий UUID и Telegram-прокси это не затрагивает.
 - Счётчики обнуляются при перезапуске Xray.
 
+### Графики в Grafana
+
+RU передаёт статистику на EU через порт 8443. Данные хранятся год.
+
+1. Добавьте в `.env` на обоих серверах одинаковый `METRICS_TOKEN`, а на EU ещё и `GRAFANA_PASSWORD`.
+2. Дополните `COMPOSE_FILE`:
+   - RU: `compose.yml:compose.metrics.yml`
+   - EU: `compose.yml:compose.eu.yml:compose.metrics.yml:compose.grafana.yml`
+3. Выполните `docker compose up -d --build --force-recreate`, сначала на EU.
+
+Grafana доступна только с самого EU-сервера. Откройте туннель и зайдите на http://localhost:3000 с логином `admin`:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 root@EU_IP
+```
+
+История хранится в Docker-томе `kbh-bridge_victoria` и при замене EU не переносится, если не скопировать его отдельно.
+
 ## Перенос с autoXRAY
 
 ```bash

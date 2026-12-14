@@ -1,0 +1,52 @@
+# Хранилище статистики и Grafana. Подключается на EU-сервере после compose.metrics.yml.
+services:
+  metrics:
+    environment:
+      ROLE: eu
+      METRICS_URL: http://victoria:8428/api/v1/import/prometheus
+    depends_on: [xray, victoria]
+
+  victoria:
+    image: victoriametrics/victoria-metrics:v1.158.0
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=1y
+      - -memory.allowedBytes=64MB
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - victoria:/storage
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:${PUBLISH_GRAFANA:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_USERS_DEFAULT_LANGUAGE: ru-RU
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/traffic.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./grafana:/etc/grafana/provisioning:ro
+      # Только папка grafana: остальные файлы тома содержат ключи VPN
+      - type: volume
+        source: runtime
+        target: /etc/grafana/dashboards
+        read_only: true
+        volume: { subpath: grafana }
+      - grafana:/var/lib/grafana
+    depends_on:
+      render: { condition: service_completed_successfully }
+      victoria: { condition: service_started }
+
+volumes:
+  victoria:
+  grafana:

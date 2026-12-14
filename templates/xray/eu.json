@@ -22,6 +22,10 @@
       "StatsService"
     ]
   },
+  "metrics": {
+    "tag": "metrics",
+    "listen": "0.0.0.0:11111"
+  },
   "dns": {
     "servers": [
       "https+local://8.8.4.4/dns-query",

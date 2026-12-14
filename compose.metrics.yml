@@ -1,0 +1,17 @@
+# Сборщик статистики. Подключается на обоих серверах.
+services:
+  metrics:
+    image: certbot/certbot:v5.11.0
+    entrypoint: [python3, /app/scripts/metrics.py]
+    init: true
+    restart: unless-stopped
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      ROLE: ru
+      METRICS_TOKEN: ${METRICS_TOKEN:?}
+      METRICS_URL: https://${EXIT_DOMAIN:?}:8443/api/v1/import/prometheus
+    volumes:
+      - ./scripts:/app/scripts:ro
+    depends_on: [xray]

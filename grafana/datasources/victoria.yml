@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: VictoriaMetrics
+    uid: victoria
+    type: prometheus
+    url: http://victoria:8428
+    isDefault: true
+    jsonData:
+      timeInterval: 15s

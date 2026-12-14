@@ -67,6 +67,22 @@ def user_sub_path(user_uuid, shared_path):
     return hashlib.sha256(f"{shared_path}:{user_uuid}".encode()).hexdigest()[:20]
 
 
+# Цвет закреплён за именем по порядку в USERS, чтобы не меняться от графика к графику.
+SERIES_COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
+
+
+def dashboard(names):
+    content = json.loads((TEMPLATES / "grafana/traffic.json").read_text())
+    for panel in content["panels"]:
+        if panel["type"] == "timeseries":
+            panel["fieldConfig"]["overrides"] += [
+                {"matcher": {"id": "byName", "options": name},
+                 "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": color}}]}
+                for name, color in zip(names, SERIES_COLORS)
+            ]
+    return json.dumps(content, ensure_ascii=False, indent=2)
+
+
 def fill(template, values):
     """Подставляет ${NAME}. Переменные nginx вида $name не затрагивает."""
     return re.sub(r"\$\{([A-Z_]+)\}", lambda m: values[m.group(1)], (TEMPLATES / template).read_text())
@@ -221,6 +237,11 @@ def main():
     if IS_EU:
         sni_map = f"{env['ENTRY_DOMAIN']} xray:4431;\n        default xray:4432;"
     write("nginx/nginx.conf", fill("nginx/nginx.conf", {"SNI_MAP": sni_map}))
+    extra_locations = ""
+    if IS_EU:
+        extra_locations = fill("nginx/exit-locations.conf", env)
+        if env.get("METRICS_TOKEN"):
+            extra_locations += fill("nginx/metrics-location.conf", env)
     sides = ["entry", "exit"] if IS_EU else ["entry"]
     for name in sides:
         side = name.upper()
@@ -232,13 +253,14 @@ def main():
                 fill("nginx/subscription.conf", {"NAME": name, "SUB_PATH": path}) for path in paths
             ),
             "EXTRA_LISTEN": "listen 8082 proxy_protocol;" if is_exit else "",
-            "EXTRA_LOCATIONS": fill("nginx/exit-locations.conf", env) if is_exit else "",
+            "EXTRA_LOCATIONS": extra_locations if is_exit else "",
         }))
         write(f"telemt-{name}.toml", fill("telemt.toml", {
             "DOMAIN": env[f"{side}_DOMAIN"], "TELEGRAM_SECRET": env[f"{side}_TELEGRAM_SECRET"],
         }))
     if IS_EU:
         write("wireproxy.conf", fill("wireproxy.conf", env))
+        write("grafana/traffic.json", dashboard(["shared", *users]))
 
     # Подписки
     entry_public = public_key(env["ENTRY_REALITY_PRIVATE_KEY"])
