@@ -8,7 +8,8 @@
       "clients": [
         {
           "flow": "xtls-rprx-vision",
-          "id": "${EXIT_UUID}"
+          "id": "${EXIT_UUID}",
+          "email": "exit"
         }
       ],
       "decryption": "none",
@@ -56,7 +57,8 @@
     "settings": {
       "clients": [
         {
-          "id": "${EXIT_UUID}"
+          "id": "${EXIT_UUID}",
+          "email": "exit"
         }
       ],
       "decryption": "none"
@@ -90,7 +92,8 @@
       "clients": [
         {
           "flow": "xtls-rprx-vision",
-          "id": "${EXIT_UUID}"
+          "id": "${EXIT_UUID}",
+          "email": "exit"
         }
       ],
       "decryption": "none",
@@ -114,7 +117,7 @@
           {
             "certificateFile": "/certs/exit.crt",
             "keyFile": "/certs/exit.key",
-              "ocspStapling": 600
+            "ocspStapling": 600
           }
         ],
         "minVersion": "1.2",
@@ -142,7 +145,8 @@
     "settings": {
       "clients": [
         {
-          "id": "${EXIT_UUID}"
+          "id": "${EXIT_UUID}",
+          "email": "exit"
         }
       ],
       "decryption": "none"
@@ -175,7 +179,8 @@
     "settings": {
       "clients": [
         {
-          "id": "${EXIT_UUID}"
+          "id": "${EXIT_UUID}",
+          "email": "exit"
         }
       ],
       "decryption": "none"
@@ -203,7 +208,8 @@
     "settings": {
       "clients": [
         {
-          "id": "${EXIT_UUID}"
+          "id": "${EXIT_UUID}",
+          "email": "exit"
         }
       ],
       "decryption": "none"
@@ -234,7 +240,8 @@
       "version": 2,
       "clients": [
         {
-          "auth": "${EXIT_SHORT_ID}"
+          "auth": "${EXIT_SHORT_ID}",
+          "email": "exit"
         }
       ]
     },
@@ -251,7 +258,7 @@
             "usage": "encipherment",
             "certificateFile": "/certs/exit.crt",
             "keyFile": "/certs/exit.key",
-              "ocspStapling": 600
+            "ocspStapling": 600
           }
         ]
       },

@@ -5,6 +5,23 @@
     "error": "/var/log/xray/error.log",
     "loglevel": "none"
   },
+  "stats": {},
+  "policy": {
+    "levels": {
+      "0": {
+        "statsUserUplink": true,
+        "statsUserDownlink": true,
+        "statsUserOnline": true
+      }
+    }
+  },
+  "api": {
+    "tag": "api",
+    "listen": "127.0.0.1:10085",
+    "services": [
+      "StatsService"
+    ]
+  },
   "dns": {
     "servers": [
       "https+local://8.8.4.4/dns-query",

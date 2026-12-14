@@ -1,9 +1,11 @@
 """Собирает конфиги всех сервисов из templates/ и переменных окружения."""
 import base64
+import hashlib
 import json
 import os
 import re
 import shutil
+import uuid
 from pathlib import Path
 from urllib.parse import quote
 
@@ -33,6 +35,36 @@ def public_key(private_key):
         serialization.Encoding.Raw, serialization.PublicFormat.Raw
     )
     return base64.urlsafe_b64encode(public).decode().rstrip("=")
+
+
+def parse_users(value, shared_uuid):
+    """USERS=имя:uuid,... Имена shared и exit заняты общими ключами."""
+    users = {}
+    # Xray не учитывает третью группу UUID, поэтому сравнивать нужно без неё.
+    seen = {route_uuid(shared_uuid)}
+    for item in filter(None, value.split(",")):
+        name, _, user_uuid = item.strip().partition(":")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in {"shared", "exit", *users}:
+            raise SystemExit(f"USERS: имя «{name}» занято или содержит недопустимые символы")
+        try:
+            user_uuid = str(uuid.UUID(user_uuid))
+        except ValueError:
+            raise SystemExit(f"USERS: неверный UUID у «{name}»") from None
+        if route_uuid(user_uuid) in seen:
+            raise SystemExit(f"USERS: UUID «{name}» уже используется")
+        seen.add(route_uuid(user_uuid))
+        users[name] = user_uuid
+    return users
+
+
+def route_uuid(value):
+    """Третья группа UUID клиента - номер маршрута vlessRoute, для моста это 0001."""
+    groups = str(uuid.UUID(value)).split("-")
+    return "-".join([*groups[:2], "0001", *groups[3:]])
+
+
+def user_sub_path(user_uuid, shared_path):
+    return hashlib.sha256(f"{shared_path}:{user_uuid}".encode()).hexdigest()[:20]
 
 
 def fill(template, values):
@@ -137,8 +169,10 @@ def subscription(name, domain, sub_path, telegram_secret, configs):
     profiles = [{**profile, "outbounds": [c["outbound"], *tail], "remarks": c["title"]} for c in configs]
     write(f"www/{name}/{sub_path}.json", json.dumps(profiles, ensure_ascii=False, indent=2))
 
-    telegram = f"tg://proxy?server={domain}&port=443&secret=ee{telegram_secret}{domain.encode().hex()}"
-    rows = [(c["title"], c["link"]) for c in configs] + [("MTProtoFakeTLS (TG)", telegram)]
+    rows = [(c["title"], c["link"]) for c in configs]
+    if telegram_secret:
+        telegram = f"tg://proxy?server={domain}&port=443&secret=ee{telegram_secret}{domain.encode().hex()}"
+        rows.append(("MTProtoFakeTLS (TG)", telegram))
     html = "\n".join(
         f'<div class="config-row">\n'
         f'    <div class="config-label">{title}</div>\n'
@@ -162,6 +196,9 @@ def main():
     if IS_EU and public_key(env["EXIT_REALITY_PRIVATE_KEY"]) != env["EXIT_REALITY_PUBLIC_KEY"]:
         raise SystemExit("EXIT_REALITY_PUBLIC_KEY не соответствует EXIT_REALITY_PRIVATE_KEY")
 
+    users = parse_users(env.get("USERS", ""), env["ENTRY_UUID"])
+    user_paths = {name: user_sub_path(value, env["ENTRY_SUB_PATH"]) for name, value in users.items()}
+
     for child in OUT.iterdir():
         shutil.rmtree(child) if child.is_dir() else child.unlink()
 
@@ -170,6 +207,9 @@ def main():
     # Xray
     config = load("xray/eu.json" if IS_EU else "xray/ru.json", env)
     config["inbounds"] = load("xray/common-inbounds.json", env) + load("xray/entry-inbounds.json", env)
+    for inbound in config["inbounds"]:
+        clients = inbound["settings"].get("clients", [])
+        clients += [{**client, "id": value, "email": name} for client in clients[:1] for name, value in users.items()]
     if IS_EU:
         config["inbounds"] += load("xray/exit-inbounds.json", env)
     else:
@@ -185,8 +225,12 @@ def main():
     for name in sides:
         side = name.upper()
         is_exit = name == "exit"
+        paths = [env[f"{side}_SUB_PATH"], *([] if is_exit else user_paths.values())]
         write(f"nginx/sites/{name}.conf", fill("nginx/site.conf", {
-            "NAME": name, "DOMAIN": env[f"{side}_DOMAIN"], "SUB_PATH": env[f"{side}_SUB_PATH"],
+            "NAME": name, "DOMAIN": env[f"{side}_DOMAIN"],
+            "SUBSCRIPTIONS": "".join(
+                fill("nginx/subscription.conf", {"NAME": name, "SUB_PATH": path}) for path in paths
+            ),
             "EXTRA_LISTEN": "listen 8082 proxy_protocol;" if is_exit else "",
             "EXTRA_LOCATIONS": fill("nginx/exit-locations.conf", env) if is_exit else "",
         }))
@@ -196,13 +240,26 @@ def main():
     if IS_EU:
         write("wireproxy.conf", fill("wireproxy.conf", env))
 
-    # Подписки. Третья группа UUID клиента - номер маршрута vlessRoute, для моста это 0001.
-    groups = env["ENTRY_UUID"].split("-")
-    entry = reality("ENTRY", env, "-".join([*groups[:2], "0001", *groups[3:]]), public_key(env["ENTRY_REALITY_PRIVATE_KEY"]))
+    # Подписки
+    entry_public = public_key(env["ENTRY_REALITY_PRIVATE_KEY"])
+
+    def entry_configs(user_uuid):
+        entry = reality("ENTRY", env, route_uuid(user_uuid), entry_public)
+        return [
+            xhttp("🇷🇺 RU>EU xhttp", "RU>EU_xhttp", entry, env["ENTRY_XHTTP_PATH"], "stream-one", extra),
+            raw("🇷🇺 RU>EU raw", "RU>EU_raw", entry),
+        ]
+
+    # В личной подписке нет общих ключей, иначе удалённый пользователь сохранил бы доступ.
+    for name, user_uuid in users.items():
+        subscription("entry", env["ENTRY_DOMAIN"], user_paths[name], None, entry_configs(user_uuid))
+    write("links.json", json.dumps({
+        name: f"https://{env['ENTRY_DOMAIN']}/{path}.html" for name, path in user_paths.items()
+    }))
+
     exit_ = reality("EXIT", env, env["EXIT_UUID"], env["EXIT_REALITY_PUBLIC_KEY"])
     subscription("entry", env["ENTRY_DOMAIN"], env["ENTRY_SUB_PATH"], env["ENTRY_TELEGRAM_SECRET"], [
-        xhttp("🇷🇺 RU>EU xhttp", "RU>EU_xhttp", entry, env["ENTRY_XHTTP_PATH"], "stream-one", extra),
-        raw("🇷🇺 RU>EU raw", "RU>EU_raw", entry),
+        *entry_configs(env["ENTRY_UUID"]),
         xhttp("🇪🇺 EU dir", "EU_xhttp", exit_, env["EXIT_XHTTP_PATH"], "stream-one", extra),
     ])
     if IS_EU:
